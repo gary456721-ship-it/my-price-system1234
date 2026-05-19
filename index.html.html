@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>建誠家具客製化報價系統</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="建誠報價">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 500px; margin: auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #333; }
+        .form-group { margin-bottom: 15px; }
+        label { font-weight: bold; display: block; margin-bottom: 5px; color: #555; }
+        select, input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        .grid { display: flex; gap: 10px; }
+        .result { margin-top: 25px; padding: 20px; background: #000; color: #fff; text-align: center; font-size: 24px; font-weight: bold; border-radius: 6px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>建誠家具客製估價系統</h2>
+    <div class="form-group">
+        <label>選擇系列：</label>
+        <select id="series" onchange="updateProductList()">
+            <option value="korean">韓風系列</option>
+            <option value="cream">奶油系列</option>
+            <option value="country">鄉村風系列</option>
+            <option value="michelin">米其林</option>
+            <option value="light_ind">輕工業</option>
+            <option value="daniu">大牛小粉</option>
+            <option value="sample">小樣</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>選擇產品：</label>
+        <select id="product" onchange="loadDefaults()"></select>
+    </div>
+    <div class="grid">
+        <div class="form-group" style="flex:1;"><label>寬(cm):</label><input type="number" id="l" oninput="calculate()"></div>
+        <div class="form-group" style="flex:1;"><label>深(cm):</label><input type="number" id="d" oninput="calculate()"></div>
+        <div class="form-group" style="flex:1;"><label>高(cm):</label><input type="number" id="h" oninput="calculate()"></div>
+    </div>
+    <div class="form-group"><label>標準價格 (NT$):</label><input type="number" id="stdPrice" readonly></div>
+    <div class="form-group"><label>最終加乘係數：</label><input type="number" id="multiplier" value="1.0" step="0.1" oninput="calculate()"></div>
+    <div class="result">總估價：NT$ <span id="totalPrice">0</span></div>
+</div>
+
+<script>
+    const database = {
+        'korean': {
+            '韓風3X7三抽衣櫥': {l: 78.8, d: 55, h: 198, p: 5000}, '韓風1X7左/右衣櫥': {l: 39.8, d: 55, h: 198, p: 2500},
+            '韓風4X7推門衣櫥': {l: 119, d: 55, h: 198, p: 8500}, '韓風4尺被櫃': {l: 119, d: 55, h: 47.2, p: 2500},
+            '韓風3尺被櫃': {l: 78.8, d: 55, h: 47.2, p: 1800}, '韓風1.5尺左/右被櫃': {l: 39.8, d: 55, h: 47.2, p: 700},
+            '韓風收納茶水櫃': {l: 84, d: 40, h: 110, p: 4200}, '韓風收納隔廳櫃': {l: 98, d: 30, h: 110, p: 4200},
+            '韓風置物收納櫃': {l: 60, d: 40, h: 118, p: 3500}, '韓風3X7鞋櫃': {l: 80, d: 40, h: 198, p: 5200},
+            '韓風4X4鞋櫃': {l: 121, d: 40, h: 121, p: 4800}, '韓風3.5尺床頭': {l: 106, d: 24, h: 97, p: 4200},
+            '韓風5尺床頭': {l: 151, d: 24, h: 97, p: 4200}, '韓風6尺床頭': {l: 180, d: 24, h: 97, p: 5200},
+            '韓風床頭櫃': {l: 50, d: 40, h: 45, p: 1200}, '韓風3尺鏡台(不含椅)': {l: 82, d: 40, h: 160, p: 4600},
+            '韓風化妝椅': {l: 30, d: 30, h: 40, p: 400}, '韓風斗櫃': {l: 97, d: 40, h: 78, p: 3400},
+            '韓風6尺電視櫃': {l: 182, d: 40, h: 50, p: 5000}, '韓風大茶几': {l: 120, d: 60, h: 50, p: 4500},
+            '韓風全自動泡茶推車': {l: 80, d: 50, h: 72, p: 7200}, '韓風收納王-4尺收納櫃': {l: 120, d: 40, h: 90, p: 6800},
+            '韓風收納王-5尺收納櫃': {l: 150, d: 40, h: 90, p: 7800}, '韓風收納王-2尺電器櫃': {l: 60, d: 40, h: 185, p: 5000},
+            '韓風4尺餐櫃下座': {l: 120, d: 40, h: 89.5, p: 5200}, '韓風5尺餐櫃下座': {l: 150, d: 40, h: 89.5, p: 6500},
+            '韓風4尺餐櫃上座': {l: 120, d: 22.7, h: 119, p: 4000}, '韓風1尺餐櫃上座': {l: 30, d: 22.7, h: 119, p: 1000},
+            '韓風雙面隔間櫃-1.5尺立櫃': {l: 45, d: 40, h: 196, p: 5000}, '韓風雙面隔間櫃-3尺立櫃': {l: 80, d: 40, h: 196, p: 8000},
+            '韓風雙面隔間櫃-1尺立櫃': {l: 30, d: 40, h: 196, p: 5000}, '韓風2尺書櫃': {l: 60, d: 40, h: 198, p: 3500},
+            '韓風三抽櫃(無面板)': {l: 40, d: 56, h: 74.6, p: 2000}, '韓風書桌面板': {l: 150, d: 56, h: 3, p: 1000},
+            '韓風3尺書櫃': {l: 80, d: 40, h: 198, p: 4500}
+        },
+        'country': {
+            '鄉村風3尺雙門衣櫥': {l: 78.8, d: 55, h: 182.7, p: 5200}, '鄉村風3尺雙抽衣櫥': {l: 78.8, d: 55, h: 182.7, p: 5500},
+            '鄉村風3尺被櫃': {l: 78.8, d: 55, h: 47.2, p: 1300}, '鄉村風1.5尺左/右衣櫥': {l: 39.8, d: 55, h: 182.7, p: 3600},
+            '鄉村風1.5尺左/右被櫃': {l: 39.8, d: 55, h: 47.2, p: 1000}, '鄉村風3X6鞋櫃': {l: 79, d: 40, h: 182.5, p: 5000},
+            '鄉村風3X4鞋櫃': {l: 79.5, d: 40, h: 120, p: 3800}, '鄉村風4X4鞋櫃': {l: 118.5, d: 40, h: 120, p: 4800},
+            '鄉村風5尺床頭': {l: 151.5, d: 26.3, h: 98.5, p: 4200}, '鄉村風6尺床頭': {l: 181.5, d: 26.3, h: 98.5, p: 5200},
+            '鄉村風床頭櫃': {l: 46.5, d: 40, h: 44.5, p: 1000}, '鄉村風2尺鏡台(不含椅)': {l: 60, d: 40, h: 150, p: 3600},
+            '鄉村風化妝椅': {l: 30, d: 30, h: 40, p: 400}, '鄉村風6尺電視櫃': {l: 180, d: 40, h: 47, p: 5000},
+            '鄉村風大茶几': {l: 120, d: 60, h: 47, p: 4500}, '鄉村風4尺餐櫃下座': {l: 120, d: 40, h: 83.5, p: 5200},
+            '鄉村風5尺餐櫃下座': {l: 150, d: 40, h: 83.5, p: 6500}, '鄉村風4尺餐櫃上座': {l: 119.5, d: 32, h: 120, p: 4000},
+            '鄉村風1尺餐櫃上座': {l: 30, d: 32, h: 120, p: 1000}, '鄉村風2尺書櫃': {l: 60, d: 32, h: 197.8, p: 3000},
+            '鄉村風3尺書櫃': {l: 80, d: 32, h: 197.8, p: 4000}, '鄉村風五斗櫃': {l: 80.5, d: 40, h: 119, p: 4000},
+            '鄉村風六斗櫃': {l: 120.5, d: 40, h: 75, p: 4500}
+        },
+        'cream': {
+            '奶油3X7三抽衣櫥': {l: 80, d: 55, h: 200, p: 5000}, '奶油3X7雙門衣櫥': {l: 80, d: 55, h: 200, p: 4500},
+            '奶油1X7左/右衣櫥': {l: 40, d: 55, h: 200, p: 3000}, '奶油1X7邊角衣櫥面左/右': {l: 40, d: 55, h: 200, p: 4500},
+            '奶油4X7推門衣櫥': {l: 120, d: 55, h: 200, p: 8500}, '奶油4尺衣櫥被櫃': {l: 120, d: 55, h: 40, p: 2500},
+            '奶油3尺衣櫥被櫃': {l: 80, d: 55, h: 40, p: 1300}, '奶油1.5尺左/右衣櫥被櫃': {l: 40, d: 55, h: 40, p: 1000},
+            '奶油5尺床頭': {l: 150, d: 24, h: 97, p: 4200}, '奶油6尺床頭': {l: 180, d: 24, h: 97, p: 4800},
+            '奶油床頭櫃': {l: 50, d: 40, h: 45, p: 1200}, '奶油3尺鏡台(不含椅)': {l: 97, d: 40, h: 159, p: 5000},
+            '奶油化妝椅': {l: 30, d: 30, h: 40, p: 500}, '奶油推門斗櫃': {l: 97, d: 40, h: 78, p: 3800},
+            '奶油2尺展示鞋櫃': {l: 60, d: 40, h: 200, p: 4500}, '奶油2尺四門鞋櫃': {l: 60, d: 40, h: 200, p: 4500},
+            '奶油2尺一抽鞋櫃': {l: 60, d: 40, h: 200, p: 4500}, '奶油6尺電視櫃': {l: 180, d: 40, h: 51, p: 4800},
+            '奶油電視櫃-上櫃': {l: 180, d: 40, h: 48, p: 3500}, '奶油電視櫃-左/右小玻櫃': {l: 40, d: 40, h: 100, p: 2700},
+            '奶油伸縮茶几': {l: 100, d: 60, h: 52, p: 5500}, '奶油2尺電器櫃': {l: 60, d: 40, h: 200, p: 5200},
+            '奶油4尺餐櫃下座': {l: 120, d: 40, h: 80, p: 4500}, '奶油4尺餐櫃上座': {l: 120, d: 30, h: 120, p: 4000},
+            '奶油5尺餐櫃下座': {l: 150, d: 40, h: 80, p: 5500}, '奶油5尺餐櫃上座': {l: 150, d: 30, h: 120, p: 5000},
+            '奶油1.5尺左/右木櫃': {l: 40, d: 40, h: 200, p: 3000}, '奶油3尺雙玻櫃': {l: 80, d: 40, h: 200, p: 6800},
+            '奶油3尺單玻櫃': {l: 80, d: 40, h: 200, p: 6000}, '奶油1.5尺左/右玻櫃': {l: 40, d: 40, h: 200, p: 3800},
+            '奶油3尺長/短門沙發書櫃': {l: 80, d: 30, h: 200, p: 4000}, '奶油3尺沙發書櫃-坐櫃': {l: 80, d: 50, h: 30, p: 3500},
+            '奶油1尺邊角書櫃': {l: 30, d: 80, h: 200, p: 5500}, '奶油1.3尺扶手書櫃(上座)': {l: 40, d: 30, h: 140, p: 2800},
+            '奶油1.3尺扶手書櫃(下座)': {l: 40, d: 50, h: 60, p: 2700}, '奶油4尺旋轉餐櫃下座': {l: 120, d: 40, h: 80, p: 7000},
+            '奶油4尺伸縮餐櫃下座': {l: 120, d: 40, h: 76, p: 7000}, '奶油5尺旋轉餐櫃下座': {l: 150, d: 40, h: 76, p: 8000},
+            '奶油5尺伸縮餐櫃下座': {l: 150, d: 40, h: 80, p: 8000}, '奶油旋轉邊几': {l: 39, d: 78, h: 69, p: 3500},
+            '奶油2尺伸縮書桌櫃': {l: 60, d: 40, h: 200, p: 6800}
+        },
+        'sample': {
+            '旋轉穿衣鏡-白雪山/灰橡': {l: 40, d: 40, h: 180, p: 3500},
+            '飲水機架-白雪山/胡桃': {l: 40, d: 40, h: 80, p: 1600},
+            '變形金剛沙發邊櫃-白橡/灰橡/集成': {l: 34, d: 80, h: 50, p: 3500},
+            '升降大茶几-梧桐/灰橡': {l: 120, d: 60, h: 45, p: 6500},
+            '真功夫全自動泡茶推車': {l: 70, d: 45, h: 72, p: 6500}
+        },
+        'michelin': {}, 'light_ind': {}, 'daniu': {}
+    };
+
+    function updateProductList() {
+        const s = document.getElementById('series').value;
+        const pSelect = document.getElementById('product');
+        pSelect.innerHTML = '';
+        Object.keys(database[s] || {}).forEach(name => pSelect.options.add(new Option(name, name)));
+        loadDefaults();
+    }
+
+    function loadDefaults() {
+        const s = document.getElementById('series').value;
+        const p = document.getElementById('product').value;
+        const data = (database[s] && database[s][p]) ? database[s][p] : {l:0, d:0, h:0, p:0};
+        document.getElementById('l').value = data.l;
+        document.getElementById('d').value = data.d;
+        document.getElementById('h').value = data.h;
+        document.getElementById('stdPrice').value = data.p;
+        calculate();
+    }
+
+    function calculate() {
+        const s = document.getElementById('series').value;
+        const p = document.getElementById('product').value;
+        const std = (database[s] && database[s][p]) ? database[s][p] : null;
+        if (!std || std.l === 0) {
+            document.getElementById('totalPrice').innerText = "0";
+            return;
+        }
+
+        const inputL = parseFloat(document.getElementById('l').value);
+        const inputD = parseFloat(document.getElementById('d').value);
+        const inputH = parseFloat(document.getElementById('h').value);
+
+        let xPrice;
+        if (inputL === std.l && inputD === std.d && inputH === std.h) {
+            xPrice = std.p;
+        } else {
+            const volStd = std.l * std.d * std.h;
+            const volNew = inputL * inputD * inputH;
+            xPrice = Math.ceil((volNew * std.p) / volStd);
+        }
+
+        const multiplier = parseFloat(document.getElementById('multiplier').value) || 1;
+        document.getElementById('totalPrice').innerText = Math.ceil(xPrice * multiplier).toLocaleString();
+    }
+
+    updateProductList();
+</script>
+</body>
+</html>
